@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DroneWatch - Drone Security Analyst Agent</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a30;--panel2:#0e1526;--line:#1e2a47;--txt:#dbe4ff;
+--dim:#7c8bb0;--acc:#4da3ff;--crit:#ff5470;--warn:#ffb648;--info:#37d0a5;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:linear-gradient(180deg,#101a33,#0b1020)}
+h1{font-size:20px;letter-spacing:.5px}
+h1 .dot{color:var(--acc)}
+.tag{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+.summary{margin:16px 24px 0;padding:14px 16px;background:#0f1d38;border:1px solid #24407a;border-left:4px solid var(--acc);border-radius:10px;font-size:14px}
+.summary b{color:var(--acc);display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.wrap{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;padding:16px 24px 40px}
+@media(max-width:980px){.wrap{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.panel .body{padding:12px 14px;max-height:380px;overflow:auto}
+.feed .frame{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.feed .ftime{font-family:var(--mono);color:var(--acc);font-size:13px}
+.feed .fdesc{margin-top:4px}
+.telem{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.telem div{background:#0a1122;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--dim)}
+.telem b{display:block;color:var(--txt);font-family:var(--mono);font-size:13px}
+.controls{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+button{background:var(--acc);border:0;color:#04122b;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+input,select{background:#0a1122;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 10px;font:inherit}
+.logline{font-family:var(--mono);font-size:12.5px;padding:6px 8px;border-bottom:1px solid #16203a;display:flex;gap:10px}
+.logline .lt{color:var(--acc);white-space:nowrap}
+.logline.ctx .lt{color:#b48cff}
+.alert{border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;border:1px solid}
+.alert .sev{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+.alert .at{font-family:var(--mono);font-size:12px;opacity:.85;float:right}
+.alert.critical{background:#2a0f1a;border-color:#5c1f30}.alert.critical .sev{color:var(--crit)}
+.alert.warning{background:#2a2110;border-color:#5c4a1f}.alert.warning .sev{color:var(--warn)}
+.alert.info{background:#0f2a24;border-color:#1f5c4a}.alert.info .sev{color:var(--info)}
+.ent{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13.5px}
+.ent b{color:var(--acc)}
+.ent .meta{color:var(--dim);font-size:12px;margin-top:3px}
+.qa .answer{background:#0f1d38;border:1px solid #24407a;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;min-height:44px;white-space:pre-wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;cursor:pointer;color:var(--dim)}
+.chip:hover{border-color:var(--acc);color:var(--txt)}
+.resline{font-family:var(--mono);font-size:12.5px;padding:6px 8px;border-bottom:1px solid #16203a}
+.resline .rt{color:var(--acc)}
+canvas{width:100%;height:110px}
+footer{padding:16px 24px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:980px){.cols{grid-template-columns:1fr}}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Drone<span class="dot">Watch</span> &mdash; Drone Security Analyst Agent</h1>
+  <span class="tag" id="prop"></span><span class="tag" id="date"></span>
+  <span class="tag" id="statline"></span>
+</header>
+<div class="summary"><b>One-sentence AI video summary</b><span id="summary"></span></div>
+
+<div class="wrap">
+  <div>
+    <div class="panel feed">
+      <h2>Simulated drone feed (video captions + telemetry)</h2>
+      <div class="body" style="max-height:none">
+        <div class="frame">
+          <div class="ftime" id="ftime">--:--</div>
+          <div class="fdesc" id="fdesc">Press Play to start the 24-hour patrol replay.</div>
+          <div class="telem">
+            <div>Position<b id="tpos">-</b></div>
+            <div>Altitude<b id="talt">-</b></div>
+            <div>Battery<b id="tbat">-</b></div>
+            <div>Zone<b id="tzone">-</b></div>
+          </div>
+          <div class="controls">
+            <button id="play">Play</button>
+            <button class="ghost" id="step">Step</button>
+            <button class="ghost" id="reset">Reset</button>
+            <span class="tag" id="progress">frame 0 / 0</span>
+          </div>
+        </div>
+        <canvas id="batt"></canvas>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Event log (agent output)</h2>
+      <div class="body" id="logs"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Frame index - query by time or object</h2>
+      <div class="body" style="max-height:none">
+        <div class="controls" style="margin-top:0">
+          <input id="qobj" placeholder='object, e.g. "truck" or "person"' style="flex:1">
+          <input id="qfrom" placeholder="from HH:MM" style="width:110px">
+          <input id="qto" placeholder="to HH:MM" style="width:110px">
+          <button id="qgo">Search</button>
+        </div>
+        <div id="qres" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Alerts</h2>
+      <div class="body" id="alerts"></div>
+    </div>
+
+    <div class="panel qa" style="margin-top:16px">
+      <h2>Ask the agent (follow-up questions)</h2>
+      <div class="body" style="max-height:none">
+        <div class="controls" style="margin-top:0">
+          <input id="q" placeholder='e.g. "What objects were in the video?"' style="flex:1">
+          <button id="ask">Ask</button>
+        </div>
+        <div class="chips">
+          <span class="chip">What objects were in the video?</span>
+          <span class="chip">Show all truck events</span>
+          <span class="chip">Any alerts at midnight?</span>
+          <span class="chip">When was the blue truck first seen?</span>
+          <span class="chip">Summarize the video</span>
+          <span class="chip">Was there a break-in attempt?</span>
+        </div>
+        <div class="answer" id="ans">Answers come from the agent's memory, alert store and frame index.</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Entity memory (objects tracked across frames)</h2>
+      <div class="body" id="ents"></div>
+    </div>
+  </div>
+</div>
+<footer>Prototype by Shivam Harihar - FlytBase Agentic AI Engineer assignment. Simulated video via text captions; pipeline: caption parser &rarr; entity memory &rarr; rule engine &rarr; SQLite frame index.</footer>
+
+<script>
+const DATA = {"property": "Maple Heights Business Park", "date": "Simulated 24-hour patrol", "logs": [{"time": "00:12", "zone": "main_gate", "text": "Person spotted at main gate, 00:12.", "frame_id": 2, "kind": "person"}, {"time": "00:18", "zone": "main_gate", "text": "Person spotted at main gate, 00:18.", "frame_id": 3, "kind": "person"}, {"time": "00:24", "zone": "main_gate", "text": "Person spotted at main gate, 00:24.", "frame_id": 4, "kind": "person"}, {"time": "03:40", "zone": "perimeter_fence_north", "text": "Person spotted at perimeter fence north, 03:40.", "frame_id": 8, "kind": "person"}, {"time": "03:41", "zone": "perimeter_fence_north", "text": "Person spotted at perimeter fence north, 03:41.", "frame_id": 9, "kind": "person"}, {"time": "03:47", "zone": "garage", "text": "Person spotted at garage, 03:47.", "frame_id": 10, "kind": "person"}, {"time": "06:30", "zone": "main_gate", "text": "Van spotted at main gate, 06:30.", "frame_id": 14, "kind": "vehicle"}, {"time": "06:30", "zone": "main_gate", "text": "Guard spotted at main gate, 06:30.", "frame_id": 14, "kind": "person"}, {"time": "07:05", "zone": "parking_lot", "text": "Employees spotted at parking lot, 07:05.", "frame_id": 15, "kind": "person"}, {"time": "08:15", "zone": "main_gate", "text": "Blue ford f150 truck spotted at main gate, 08:15.", "frame_id": 18, "kind": "vehicle"}, {"time": "08:16", "zone": "loading_dock", "text": "Blue ford f150 truck spotted at loading dock, 08:16.", "frame_id": 19, "kind": "vehicle"}, {"time": "08:16", "zone": "loading_dock", "text": "Workers spotted at loading dock, 08:16.", "frame_id": 19, "kind": "person"}, {"time": "08:40", "zone": "loading_dock", "text": "Blue ford f150 truck spotted at loading dock, 08:40.", "frame_id": 20, "kind": "vehicle"}, {"time": "08:42", "zone": "main_gate", "text": "Blue ford f150 truck spotted at main gate, 08:42.", "frame_id": 21, "kind": "vehicle"}, {"time": "09:10", "zone": "parking_lot", "text": "Cyclist spotted at parking lot, 09:10.", "frame_id": 22, "kind": "person"}, {"time": "10:00", "zone": "loading_dock", "text": "Van spotted at loading dock, 10:00.", "frame_id": 23, "kind": "vehicle"}, {"time": "10:00", "zone": "loading_dock", "text": "Worker spotted at loading dock, 10:00.", "frame_id": 23, "kind": "person"}, {"time": "10:25", "zone": "loading_dock", "text": "Van spotted at loading dock, 10:25.", "frame_id": 24, "kind": "vehicle"}, {"time": "11:30", "zone": "parking_lot", "text": "Employees spotted at parking lot, 11:30.", "frame_id": 25, "kind": "person"}, {"time": "11:30", "zone": "parking_lot", "text": "Car spotted at parking lot, 11:30.", "frame_id": 25, "kind": "vehicle"}, {"time": "12:00", "zone": "garage", "text": "Blue ford f150 truck spotted at garage, 12:00.", "frame_id": 26, "kind": "vehicle"}, {"time": "12:00", "zone": "garage", "text": "Context: the blue ford f150 truck has entered 2 times today.", "frame_id": 26, "kind": "context"}, {"time": "12:05", "zone": "garage", "text": "Blue ford f150 truck spotted at garage, 12:05.", "frame_id": 27, "kind": "vehicle"}, {"time": "12:05", "zone": "garage", "text": "Context: the blue ford f150 truck has entered 2 times today.", "frame_id": 27, "kind": "context"}, {"time": "12:20", "zone": "garage", "text": "Blue ford f150 truck spotted at garage, 12:20.", "frame_id": 28, "kind": "vehicle"}, {"time": "12:20", "zone": "garage", "text": "Context: the blue ford f150 truck has entered 2 times today.", "frame_id": 28, "kind": "context"}, {"time": "12:22", "zone": "main_gate", "text": "Blue ford f150 truck spotted at main gate, 12:22.", "frame_id": 29, "kind": "vehicle"}, {"time": "12:22", "zone": "main_gate", "text": "Context: the blue ford f150 truck has entered 2 times today.", "frame_id": 29, "kind": "context"}, {"time": "13:00", "zone": "parking_lot", "text": "Person spotted at parking lot, 13:00.", "frame_id": 30, "kind": "person"}, {"time": "13:00", "zone": "parking_lot", "text": "Dog spotted at parking lot, 13:00.", "frame_id": 30, "kind": "animal"}, {"time": "14:15", "zone": "loading_dock", "text": "Yellow forklift spotted at loading dock, 14:15.", "frame_id": 31, "kind": "vehicle"}, {"time": "15:30", "zone": "main_gate", "text": "Black suv spotted at main gate, 15:30.", "frame_id": 32, "kind": "vehicle"}, {"time": "15:30", "zone": "main_gate", "text": "Guard spotted at main gate, 15:30.", "frame_id": 32, "kind": "person"}, {"time": "15:45", "zone": "parking_lot", "text": "Black suv spotted at parking lot, 15:45.", "frame_id": 33, "kind": "vehicle"}, {"time": "16:30", "zone": "parking_lot", "text": "Black suv spotted at parking lot, 16:30.", "frame_id": 34, "kind": "vehicle"}, {"time": "18:40", "zone": "main_gate", "text": "Van spotted at main gate, 18:40.", "frame_id": 36, "kind": "vehicle"}, {"time": "18:40", "zone": "main_gate", "text": "Context: the van has entered 2 times today.", "frame_id": 36, "kind": "context"}, {"time": "22:10", "zone": "parking_lot", "text": "Dog spotted at parking lot, 22:10.", "frame_id": 40, "kind": "animal"}], "alerts": [{"severity": "warning", "message": "Unknown person at main gate at 00:12 (night hours).", "time": "00:12", "zone": "main_gate", "frame_id": 2, "rule": "R1_night_person"}, {"severity": "critical", "message": "Person loitering at main gate, 00:24 - seen 3x in 30 min.", "time": "00:24", "zone": "main_gate", "frame_id": 4, "rule": "R2_loitering"}, {"severity": "warning", "message": "Unknown person at perimeter fence north at 03:40 (night hours).", "time": "03:40", "zone": "perimeter_fence_north", "frame_id": 8, "rule": "R1_night_person"}, {"severity": "critical", "message": "Perimeter breach: person climbing perimeter fence north at 03:40.", "time": "03:40", "zone": "perimeter_fence_north", "frame_id": 8, "rule": "R3_perimeter_breach"}, {"severity": "warning", "message": "Unknown person at garage at 03:47 (night hours).", "time": "03:47", "zone": "garage", "frame_id": 10, "rule": "R1_night_person"}, {"severity": "critical", "message": "Possible break-in attempt: person pulling garage door handle at 03:47.", "time": "03:47", "zone": "garage", "frame_id": 10, "rule": "R4_tampering"}, {"severity": "info", "message": "Repeat visitor: blue ford f150 truck entered 2x today (first 08:15, latest 12:00).", "time": "12:00", "zone": "garage", "frame_id": 26, "rule": "R5_repeat_entry"}, {"severity": "info", "message": "Repeat visitor: van entered 2x today (first 06:30, latest 18:40).", "time": "18:40", "zone": "main_gate", "frame_id": 36, "rule": "R5_repeat_entry"}], "entities": [{"id": "E1", "label": "person", "kind": "person", "color": null, "make_model": null, "sightings": [{"time": "00:12", "zone": "main_gate", "frame_id": 2}, {"time": "00:18", "zone": "main_gate", "frame_id": 3}, {"time": "00:24", "zone": "main_gate", "frame_id": 4}, {"time": "06:30", "zone": "main_gate", "frame_id": 14}, {"time": "15:30", "zone": "main_gate", "frame_id": 32}], "entries": 0, "exits": 0, "zones": ["main_gate"], "first_seen": "00:12", "last_seen": "15:30"}, {"id": "E2", "label": "person", "kind": "person", "color": null, "make_model": null, "sightings": [{"time": "03:40", "zone": "perimeter_fence_north", "frame_id": 8}, {"time": "03:41", "zone": "perimeter_fence_north", "frame_id": 9}], "entries": 0, "exits": 0, "zones": ["perimeter_fence_north"], "first_seen": "03:40", "last_seen": "03:41"}, {"id": "E3", "label": "person", "kind": "person", "color": null, "make_model": null, "sightings": [{"time": "03:47", "zone": "garage", "frame_id": 10}], "entries": 0, "exits": 0, "zones": ["garage"], "first_seen": "03:47", "last_seen": "03:47"}, {"id": "E4", "label": "van", "kind": "vehicle", "color": null, "make_model": null, "sightings": [{"time": "06:30", "zone": "main_gate", "frame_id": 14}, {"time": "10:00", "zone": "loading_dock", "frame_id": 23}, {"time": "10:25", "zone": "loading_dock", "frame_id": 24}, {"time": "18:40", "zone": "main_gate", "frame_id": 36}], "entries": 2, "exits": 0, "zones": ["main_gate", "loading_dock"], "first_seen": "06:30", "last_seen": "18:40"}, {"id": "E5", "label": "employees", "kind": "person", "color": null, "make_model": null, "sightings": [{"time": "07:05", "zone": "parking_lot", "frame_id": 15}, {"time": "09:10", "zone": "parking_lot", "frame_id": 22}, {"time": "11:30", "zone": "parking_lot", "frame_id": 25}, {"time": "13:00", "zone": "parking_lot", "frame_id": 30}], "entries": 0, "exits": 0, "zones": ["parking_lot"], "first_seen": "07:05", "last_seen": "13:00"}, {"id": "E6", "label": "blue ford f150 truck", "kind": "vehicle", "color": "blue ", "make_model": "Ford F150", "sightings": [{"time": "08:15", "zone": "main_gate", "frame_id": 18}, {"time": "08:16", "zone": "loading_dock", "frame_id": 19}, {"time": "08:40", "zone": "loading_dock", "frame_id": 20}, {"time": "08:42", "zone": "main_gate", "frame_id": 21}, {"time": "12:00", "zone": "garage", "frame_id": 26}, {"time": "12:05", "zone": "garage", "frame_id": 27}, {"time": "12:20", "zone": "garage", "frame_id": 28}, {"time": "12:22", "zone": "main_gate", "frame_id": 29}], "entries": 2, "exits": 3, "zones": ["main_gate", "loading_dock", "garage"], "first_seen": "08:15", "last_seen": "12:22"}, {"id": "E7", "label": "workers", "kind": "person", "color": null, "make_model": null, "sightings": [{"time": "08:16", "zone": "loading_dock", "frame_id": 19}, {"time": "10:00", "zone": "loading_dock", "frame_id": 23}], "entries": 0, "exits": 0, "zones": ["loading_dock"], "first_seen": "08:16", "last_seen": "10:00"}, {"id": "E8", "label": "car", "kind": "vehicle", "color": null, "make_model": null, "sightings": [{"time": "11:30", "zone": "parking_lot", "frame_id": 25}], "entries": 0, "exits": 0, "zones": ["parking_lot"], "first_seen": "11:30", "last_seen": "11:30"}, {"id": "E9", "label": "dog", "kind": "animal", "color": null, "make_model": null, "sightings": [{"time": "13:00", "zone": "parking_lot", "frame_id": 30}, {"time": "22:10", "zone": "parking_lot", "frame_id": 40}], "entries": 0, "exits": 0, "zones": ["parking_lot"], "first_seen": "13:00", "last_seen": "22:10"}, {"id": "E10", "label": "yellow forklift", "kind": "vehicle", "color": "yellow ", "make_model": null, "sightings": [{"time": "14:15", "zone": "loading_dock", "frame_id": 31}], "entries": 0, "exits": 0, "zones": ["loading_dock"], "first_seen": "14:15", "last_seen": "14:15"}, {"id": "E11", "label": "black suv", "kind": "vehicle", "color": "black ", "make_model": null, "sightings": [{"time": "15:30", "zone": "main_gate", "frame_id": 32}, {"time": "15:45", "zone": "parking_lot", "frame_id": 33}, {"time": "16:30", "zone": "parking_lot", "frame_id": 34}], "entries": 1, "exits": 1, "zones": ["main_gate", "parking_lot"], "first_seen": "15:30", "last_seen": "16:30"}], "frames": [{"frame_id": 1, "time": "00:00", "zone": "dock", "description": "Drone docked. Property quiet. No objects visible."}, {"frame_id": 2, "time": "00:12", "zone": "main_gate", "description": "A person standing near the main gate, facing the property."}, {"frame_id": 3, "time": "00:18", "zone": "main_gate", "description": "The same person still near the main gate, pacing slowly."}, {"frame_id": 4, "time": "00:24", "zone": "main_gate", "description": "The same person still near the main gate, looking at phone."}, {"frame_id": 5, "time": "00:31", "zone": "main_gate", "description": "Main gate empty. No objects visible."}, {"frame_id": 6, "time": "01:05", "zone": "parking_lot", "description": "Parking lot empty. Street light flickering."}, {"frame_id": 7, "time": "02:20", "zone": "garage", "description": "Garage door closed. No objects visible."}, {"frame_id": 8, "time": "03:40", "zone": "perimeter_fence_north", "description": "A person climbing the north perimeter fence."}, {"frame_id": 9, "time": "03:41", "zone": "perimeter_fence_north", "description": "The person is over the fence, inside the property, moving toward the garage."}, {"frame_id": 10, "time": "03:47", "zone": "garage", "description": "A person at the garage door, pulling the handle."}, {"frame_id": 11, "time": "03:53", "zone": "garage", "description": "Garage area empty. The person is gone."}, {"frame_id": 12, "time": "04:10", "zone": "perimeter_fence_north", "description": "Fence line clear. No objects visible."}, {"frame_id": 13, "time": "05:45", "zone": "main_gate", "description": "Sky brightening. Main gate empty."}, {"frame_id": 14, "time": "06:30", "zone": "main_gate", "description": "A white security van arrived at the main gate. Guard opened the gate."}, {"frame_id": 15, "time": "07:05", "zone": "parking_lot", "description": "Three employees walking from the parking lot toward the office."}, {"frame_id": 16, "time": "07:20", "zone": "parking_lot", "description": "A silver Honda Civic parked in the parking lot."}, {"frame_id": 17, "time": "07:45", "zone": "parking_lot", "description": "A red Toyota Corolla parked in the parking lot."}, {"frame_id": 18, "time": "08:15", "zone": "main_gate", "description": "A blue Ford F150 truck entered through the main gate."}, {"frame_id": 19, "time": "08:16", "zone": "loading_dock", "description": "The blue Ford F150 truck is at the loading dock. Two workers unloading boxes."}, {"frame_id": 20, "time": "08:40", "zone": "loading_dock", "description": "The blue Ford F150 truck leaving the loading dock."}, {"frame_id": 21, "time": "08:42", "zone": "main_gate", "description": "The blue Ford F150 truck exited through the main gate."}, {"frame_id": 22, "time": "09:10", "zone": "parking_lot", "description": "A delivery cyclist crossing the parking lot."}, {"frame_id": 23, "time": "10:00", "zone": "loading_dock", "description": "A white delivery van at the loading dock. One worker unloading parcels."}, {"frame_id": 24, "time": "10:25", "zone": "loading_dock", "description": "The white delivery van leaving the loading dock."}, {"frame_id": 25, "time": "11:30", "zone": "parking_lot", "description": "Employees walking to cars for lunch. Parking lot active."}, {"frame_id": 26, "time": "12:00", "zone": "garage", "description": "A blue Ford F150 truck spotted at the garage."}, {"frame_id": 27, "time": "12:05", "zone": "garage", "description": "The blue Ford F150 truck idling at the garage. Driver inside."}, {"frame_id": 28, "time": "12:20", "zone": "garage", "description": "The blue Ford F150 truck left the garage."}, {"frame_id": 29, "time": "12:22", "zone": "main_gate", "description": "The blue Ford F150 truck exited through the main gate."}, {"frame_id": 30, "time": "13:00", "zone": "parking_lot", "description": "Parking lot calm. A person walking a dog outside the fence."}, {"frame_id": 31, "time": "14:15", "zone": "loading_dock", "description": "A yellow forklift moving pallets at the loading dock."}, {"frame_id": 32, "time": "15:30", "zone": "main_gate", "description": "A black SUV waiting at the main gate. Gate opened after guard check."}, {"frame_id": 33, "time": "15:45", "zone": "parking_lot", "description": "The black SUV parked in the visitor slot in the parking lot."}, {"frame_id": 34, "time": "16:30", "zone": "parking_lot", "description": "The black SUV left the parking lot."}, {"frame_id": 35, "time": "17:50", "zone": "parking_lot", "description": "Employees leaving. Parking lot emptying."}, {"frame_id": 36, "time": "18:40", "zone": "main_gate", "description": "The white security van doing an evening round at the main gate."}, {"frame_id": 37, "time": "19:30", "zone": "dock", "description": "Drone returning to dock for charging. Property quiet."}, {"frame_id": 38, "time": "20:15", "zone": "dock", "description": "Drone docked, charging. No patrol."}, {"frame_id": 39, "time": "21:00", "zone": "main_gate", "description": "Main gate empty. Street lights on."}, {"frame_id": 40, "time": "22:10", "zone": "parking_lot", "description": "A stray dog crossing the parking lot."}, {"frame_id": 41, "time": "23:05", "zone": "garage", "description": "Garage door closed. No objects visible."}, {"frame_id": 42, "time": "23:55", "zone": "main_gate", "description": "Main gate empty. Property quiet."}], "telemetry": [{"frame_id": 1, "time": "00:00", "lat": 19.068, "lon": 72.866, "altitude_m": 0.0, "battery_pct": 100.0, "zone": "dock"}, {"frame_id": 2, "time": "00:12", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 98.2, "zone": "main_gate"}, {"frame_id": 3, "time": "00:18", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 96.4, "zone": "main_gate"}, {"frame_id": 4, "time": "00:24", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 94.6, "zone": "main_gate"}, {"frame_id": 5, "time": "00:31", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 92.8, "zone": "main_gate"}, {"frame_id": 6, "time": "01:05", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 91.0, "zone": "parking_lot"}, {"frame_id": 7, "time": "02:20", "lat": 19.071, "lon": 72.872, "altitude_m": 35.0, "battery_pct": 89.2, "zone": "garage"}, {"frame_id": 8, "time": "03:40", "lat": 19.074, "lon": 72.871, "altitude_m": 35.0, "battery_pct": 87.4, "zone": "perimeter_fence_north"}, {"frame_id": 9, "time": "03:41", "lat": 19.074, "lon": 72.871, "altitude_m": 35.0, "battery_pct": 85.6, "zone": "perimeter_fence_north"}, {"frame_id": 10, "time": "03:47", "lat": 19.071, "lon": 72.872, "altitude_m": 35.0, "battery_pct": 83.8, "zone": "garage"}, {"frame_id": 11, "time": "03:53", "lat": 19.071, "lon": 72.872, "altitude_m": 35.0, "battery_pct": 82.0, "zone": "garage"}, {"frame_id": 12, "time": "04:10", "lat": 19.074, "lon": 72.871, "altitude_m": 35.0, "battery_pct": 80.2, "zone": "perimeter_fence_north"}, {"frame_id": 13, "time": "05:45", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 78.4, "zone": "main_gate"}, {"frame_id": 14, "time": "06:30", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 76.6, "zone": "main_gate"}, {"frame_id": 15, "time": "07:05", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 74.8, "zone": "parking_lot"}, {"frame_id": 16, "time": "07:20", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 73.0, "zone": "parking_lot"}, {"frame_id": 17, "time": "07:45", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 71.2, "zone": "parking_lot"}, {"frame_id": 18, "time": "08:15", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 69.4, "zone": "main_gate"}, {"frame_id": 19, "time": "08:16", "lat": 19.072, "lon": 72.868, "altitude_m": 35.0, "battery_pct": 67.6, "zone": "loading_dock"}, {"frame_id": 20, "time": "08:40", "lat": 19.072, "lon": 72.868, "altitude_m": 35.0, "battery_pct": 65.8, "zone": "loading_dock"}, {"frame_id": 21, "time": "08:42", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 64.0, "zone": "main_gate"}, {"frame_id": 22, "time": "09:10", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 62.2, "zone": "parking_lot"}, {"frame_id": 23, "time": "10:00", "lat": 19.072, "lon": 72.868, "altitude_m": 35.0, "battery_pct": 60.4, "zone": "loading_dock"}, {"frame_id": 24, "time": "10:25", "lat": 19.072, "lon": 72.868, "altitude_m": 35.0, "battery_pct": 58.6, "zone": "loading_dock"}, {"frame_id": 25, "time": "11:30", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 56.8, "zone": "parking_lot"}, {"frame_id": 26, "time": "12:00", "lat": 19.071, "lon": 72.872, "altitude_m": 35.0, "battery_pct": 55.0, "zone": "garage"}, {"frame_id": 27, "time": "12:05", "lat": 19.071, "lon": 72.872, "altitude_m": 35.0, "battery_pct": 53.2, "zone": "garage"}, {"frame_id": 28, "time": "12:20", "lat": 19.071, "lon": 72.872, "altitude_m": 35.0, "battery_pct": 51.4, "zone": "garage"}, {"frame_id": 29, "time": "12:22", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 49.6, "zone": "main_gate"}, {"frame_id": 30, "time": "13:00", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 47.8, "zone": "parking_lot"}, {"frame_id": 31, "time": "14:15", "lat": 19.072, "lon": 72.868, "altitude_m": 35.0, "battery_pct": 46.0, "zone": "loading_dock"}, {"frame_id": 32, "time": "15:30", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 44.2, "zone": "main_gate"}, {"frame_id": 33, "time": "15:45", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 42.4, "zone": "parking_lot"}, {"frame_id": 34, "time": "16:30", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 40.6, "zone": "parking_lot"}, {"frame_id": 35, "time": "17:50", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 38.8, "zone": "parking_lot"}, {"frame_id": 36, "time": "18:40", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 37.0, "zone": "main_gate"}, {"frame_id": 37, "time": "19:30", "lat": 19.068, "lon": 72.866, "altitude_m": 0.0, "battery_pct": 82.0, "zone": "dock"}, {"frame_id": 38, "time": "20:15", "lat": 19.068, "lon": 72.866, "altitude_m": 0.0, "battery_pct": 100.0, "zone": "dock"}, {"frame_id": 39, "time": "21:00", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 98.2, "zone": "main_gate"}, {"frame_id": 40, "time": "22:10", "lat": 19.069, "lon": 72.869, "altitude_m": 35.0, "battery_pct": 96.4, "zone": "parking_lot"}, {"frame_id": 41, "time": "23:05", "lat": 19.071, "lon": 72.872, "altitude_m": 35.0, "battery_pct": 94.6, "zone": "garage"}, {"frame_id": 42, "time": "23:55", "lat": 19.07, "lon": 72.87, "altitude_m": 35.0, "battery_pct": 92.8, "zone": "main_gate"}], "summary": "Over the 24-hour patrol the agent tracked 5 vehicles and logged 42 frames, including a blue ford f150 truck that entered 2 times, raising 3 critical and 3 warning alerts - most notably a night-time perimeter breach and garage tampering between 03:40 and 03:53."};
+document.getElementById('prop').textContent = DATA.property;
+document.getElementById('date').textContent = DATA.date;
+document.getElementById('statline').textContent =
+  DATA.frames.length + ' frames | ' + DATA.alerts.length + ' alerts | ' + DATA.entities.length + ' entities tracked';
+document.getElementById('summary').textContent = DATA.summary;
+
+const telemById = {}; DATA.telemetry.forEach(t => telemById[t.frame_id] = t);
+const alertsByFrame = {}; DATA.alerts.forEach(a => (alertsByFrame[a.frame_id] ??= []).push(a));
+const logsByFrame = {}; DATA.logs.forEach(l => (logsByFrame[l.frame_id] ??= []).push(l));
+
+let cur = 0, timer = null;
+const shownAlerts = new Set(), shownLogs = new Set();
+
+function fmtZone(z){return z.replace(/_/g,' ')}
+function renderAlert(a){
+  return `<div class="alert ${a.severity}"><span class="at">${a.time}</span><span class="sev">${a.severity}</span><br>${a.message}</div>`;
+}
+function renderLog(l){
+  return `<div class="logline ${l.kind==='context'?'ctx':''}"><span class="lt">${l.time}</span><span>${l.text}</span></div>`;
+}
+function showFrame(i){
+  const f = DATA.frames[i], t = telemById[f.frame_id];
+  document.getElementById('ftime').textContent = f.time + '  |  Frame ' + f.frame_id;
+  document.getElementById('fdesc').textContent = f.description;
+  document.getElementById('tpos').textContent = t.lat.toFixed(3) + ', ' + t.lon.toFixed(3);
+  document.getElementById('talt').textContent = t.altitude_m + ' m';
+  document.getElementById('tbat').textContent = t.battery_pct + ' %';
+  document.getElementById('tzone').textContent = fmtZone(t.zone);
+  document.getElementById('progress').textContent = 'frame ' + (i+1) + ' / ' + DATA.frames.length;
+  (alertsByFrame[f.frame_id]||[]).forEach(a => {
+    if(!shownAlerts.has(a.message)){
+      shownAlerts.add(a.message);
+      document.getElementById('alerts').insertAdjacentHTML('afterbegin', renderAlert(a));
+    }});
+  (logsByFrame[f.frame_id]||[]).forEach((l,j) => {
+    const k = f.frame_id+'-'+j;
+    if(!shownLogs.has(k)){
+      shownLogs.add(k);
+      document.getElementById('logs').insertAdjacentHTML('afterbegin', renderLog(l));
+    }});
+  drawBatt(i);
+}
+function drawBatt(upto){
+  const c = document.getElementById('batt'), x = c.getContext('2d');
+  c.width = c.clientWidth; c.height = 110;
+  x.clearRect(0,0,c.width,c.height);
+  x.strokeStyle = '#4da3ff'; x.lineWidth = 2; x.beginPath();
+  const pts = DATA.telemetry.slice(0, upto+1);
+  pts.forEach((t,i)=>{
+    const px = i/(DATA.telemetry.length-1)*c.width;
+    const py = c.height - (t.battery_pct/100)*(c.height-14) - 7;
+    i ? x.lineTo(px,py) : x.moveTo(px,py);
+  });
+  x.stroke();
+  x.fillStyle = '#7c8bb0'; x.font = '11px system-ui';
+  x.fillText('battery % over patrol', 8, 14);
+}
+document.getElementById('play').onclick = () => {
+  if(timer){clearInterval(timer); timer=null; document.getElementById('play').textContent='Play'; return;}
+  document.getElementById('play').textContent='Pause';
+  timer = setInterval(()=>{
+    if(cur >= DATA.frames.length){clearInterval(timer); timer=null; document.getElementById('play').textContent='Play'; return;}
+    showFrame(cur++);
+  }, 1200);
+};
+document.getElementById('step').onclick = () => { if(cur < DATA.frames.length) showFrame(cur++); };
+document.getElementById('reset').onclick = () => {
+  cur = 0; shownAlerts.clear(); shownLogs.clear();
+  document.getElementById('alerts').innerHTML=''; document.getElementById('logs').innerHTML='';
+  document.getElementById('ftime').textContent='--:--';
+  document.getElementById('fdesc').textContent='Press Play to start the 24-hour patrol replay.';
+  document.getElementById('progress').textContent='frame 0 / '+DATA.frames.length;
+  drawBatt(0);
+};
+
+/* index search */
+function indexSearch(){
+  const obj = document.getElementById('qobj').value.trim().toLowerCase();
+  const from = document.getElementById('qfrom').value.trim();
+  const to = document.getElementById('qto').value.trim();
+  let res = DATA.frames.filter(f =>
+    (!obj || f.description.toLowerCase().includes(obj) ||
+      DATA.logs.some(l => l.frame_id===f.frame_id && l.text.toLowerCase().includes(obj))) &&
+    (!from || f.time >= from) && (!to || f.time <= to));
+  const el = document.getElementById('qres');
+  el.innerHTML = res.length
+    ? res.map(f=>`<div class="resline"><span class="rt">${f.time}</span> [${fmtZone(f.zone)}] ${f.description}</div>`).join('')
+    : '<div class="resline">No frames match.</div>';
+}
+document.getElementById('qgo').onclick = indexSearch;
+
+/* follow-up Q&A over memory + alerts + index */
+function answer(q){
+  q = q.toLowerCase();
+  if(/summar|about/.test(q)) return DATA.summary;
+  if(/what objects|objects were|what was seen|what did .* see/.test(q)){
+    const by = {};
+    DATA.entities.forEach(e => (by[e.kind] ??= []).push(e.label));
+    return Object.entries(by).map(([k,v]) =>
+      k.toUpperCase()+'S: '+[...new Set(v)].join(', ')).join('\n');
+  }
+  if(/alert/.test(q)){
+    let as = DATA.alerts;
+    const m = q.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+    if(/midnight/.test(q)) as = as.filter(a => a.time >= '00:00' && a.time < '01:00');
+    else if(/night/.test(q)) as = as.filter(a => a.time >= '22:00' || a.time < '05:00');
+    if(!as.length) return 'No alerts match that filter.';
+    return as.map(a => `[${a.severity.toUpperCase()}] ${a.time} - ${a.message}`).join('\n');
+  }
+  if(/break.?in|tamper|climb|fence|breach/.test(q)){
+    const as = DATA.alerts.filter(a => a.severity==='critical');
+    return as.length ? 'Yes. Critical events:\n'+as.map(a=>`${a.time} - ${a.message}`).join('\n')
+                     : 'No break-in indicators detected.';
+  }
+  if(/first seen|when was/.test(q)){
+    const term = q.replace(/when was|the|first seen|\?/g,'').trim();
+    const e = DATA.entities.find(e => e.label.includes(term) || (e.make_model||'').toLowerCase().includes(term));
+    return e ? `The ${e.label} was first seen at ${e.first_seen} (${fmtZone(e.sightings[0].zone)}), `+
+               `last seen ${e.last_seen}, ${e.sightings.length} sightings, ${e.entries} entries.`
+             : 'I could not find that object in memory.';
+  }
+  const m = q.match(/show (?:me )?(?:all )?(\w[\w ]*?)(?: events| sightings| frames)?\??$/);
+  const term = m ? m[1] : q;
+  const hits = DATA.frames.filter(f => f.description.toLowerCase().includes(term));
+  if(hits.length) return hits.map(f=>`${f.time} [${fmtZone(f.zone)}] ${f.description}`).join('\n');
+  return "I could not match that to frames, alerts or tracked objects. Try 'What objects were in the video?' or 'Show all truck events'.";
+}
+function ask(){ document.getElementById('ans').textContent = answer(document.getElementById('q').value); }
+document.getElementById('ask').onclick = ask;
+document.getElementById('q').addEventListener('keydown', e => { if(e.key==='Enter') ask(); });
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+  document.getElementById('q').value = c.textContent; ask(); });
+
+/* entity memory */
+document.getElementById('ents').innerHTML = DATA.entities.map(e =>
+  `<div class="ent"><b>${e.label}</b> <span class="tag">${e.kind}</span>
+   <div class="meta">first seen ${e.first_seen} &middot; last seen ${e.last_seen} &middot;
+   ${e.sightings.length} sightings &middot; ${e.entries} entries &middot; zones: ${e.zones.map(fmtZone).join(', ')}</div></div>`
+).join('');
+drawBatt(0);
+</script>
+</body>
+</html>
