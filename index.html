@@ -256,9 +256,13 @@ function answer(q){
     return as.length ? 'Yes. Critical events:\n'+as.map(a=>`${a.time} - ${a.message}`).join('\n')
                      : 'No break-in indicators detected.';
   }
-  if(/first seen|when was/.test(q)){
-    const term = q.replace(/when was|the|first seen|\?/g,'').trim();
-    const e = DATA.entities.find(e => e.label.includes(term) || (e.make_model||'').toLowerCase().includes(term));
+  if(/first seen|when was|last seen|how many times/.test(q)){
+    const term = q.replace(/when was|the|first seen|last seen|how many times|\?/g,'').trim();
+    const words = term.split(/\s+/).filter(w => w.length > 1);
+    const e = DATA.entities.find(e => {
+      const label = e.label + ' ' + (e.make_model||'');
+      return words.every(w => label.includes(w));
+    });
     return e ? `The ${e.label} was first seen at ${e.first_seen} (${fmtZone(e.sightings[0].zone)}), `+
                `last seen ${e.last_seen}, ${e.sightings.length} sightings, ${e.entries} entries.`
              : 'I could not find that object in memory.';
